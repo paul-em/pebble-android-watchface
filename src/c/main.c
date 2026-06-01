@@ -7,11 +7,15 @@
 #define PERSIST_KEY_TEMP_MIN 12
 #define PERSIST_KEY_TEMP_MAX 13
 #define PERSIST_KEY_WEATHER_CODE 14
+#define PERSIST_KEY_ACCENT_COLOR 15
 
 static Window *s_window;
 static Layer *s_canvas;
 
 static GFont s_font_time;
+static int s_time_line_h;
+static int s_time_gap;
+static int s_time_w;
 static GFont s_font_sm;
 static GFont s_font_sm_bold;
 static GFont s_font_xs;
@@ -32,7 +36,8 @@ static int s_watch_batt;
 static bool s_phone_batt_known;
 
 static bool s_bt_connected;
-static bool s_bt_prev;
+
+static GColor s_accent_color;
 
 static int32_t clamp_i(int32_t v, int32_t lo, int32_t hi) {
   if (v < lo) return lo;
@@ -241,10 +246,10 @@ static void draw_corner_br(GContext *ctx, int rx, int by, int cw) {
 // ---------------------------------------------------------------------------
 
 static void draw_time(GContext *ctx, int cx, int cy) {
-  int tw = 140;
+  int tw = s_time_w;
   int tx = cx - tw / 2;
-  int line_h = 68;
-  int gap = -18;
+  int line_h = s_time_line_h;
+  int gap = s_time_gap;
   int total = line_h * 2 + gap;
   int y0 = cy - total / 2;
 
@@ -261,7 +266,7 @@ static void draw_time(GContext *ctx, int cx, int cy) {
       GRect(tx, y0, tw, line_h + 4),
       GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
 #else
-  graphics_context_set_text_color(ctx, GColorLightGray);
+  graphics_context_set_text_color(ctx, s_accent_color);
   graphics_draw_text(ctx, s_hour_buf, s_font_time,
       GRect(tx, y0, tw, line_h + 4),
       GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
@@ -321,7 +326,27 @@ static void load_cached_weather(void) {
       persist_read_int(PERSIST_KEY_WEATHER_CODE));
 }
 
+static void apply_accent_color(int hex) {
+  s_accent_color = GColorFromHEX(hex);
+}
+
+static void load_accent_color(void) {
+  if (persist_exists(PERSIST_KEY_ACCENT_COLOR)) {
+    apply_accent_color(persist_read_int(PERSIST_KEY_ACCENT_COLOR));
+  } else {
+    apply_accent_color(0x00AAFF);  // default: vivid cerulean
+  }
+}
+
 static void inbox_received_handler(DictionaryIterator *iter, void *context) {
+  Tuple *accent_t = dict_find(iter, MESSAGE_KEY_AccentColor);
+  if (accent_t) {
+    int hex = (int)accent_t->value->int32;
+    persist_write_int(PERSIST_KEY_ACCENT_COLOR, hex);
+    apply_accent_color(hex);
+    layer_mark_dirty(s_canvas);
+  }
+
   Tuple *temp_t = dict_find(iter, MESSAGE_KEY_Temperature);
   Tuple *tmin_t = dict_find(iter, MESSAGE_KEY_TempMin);
   Tuple *tmax_t = dict_find(iter, MESSAGE_KEY_TempMax);
@@ -359,8 +384,6 @@ static void battery_handler(BatteryChargeState state) {
 }
 
 static void bt_handler(bool connected) {
-  if (s_bt_prev && !connected) vibes_short_pulse();
-  s_bt_prev = connected;
   s_bt_connected = connected;
   if (s_canvas) layer_mark_dirty(s_canvas);
 }
@@ -385,7 +408,18 @@ static void window_load(Window *window) {
   Layer *root = window_get_root_layer(window);
   GRect bounds = layer_get_bounds(root);
 
+#ifdef PBL_PLATFORM_EMERY
+  // Pebble Time 2 (200x228): larger digits to fill the bigger screen.
+  s_font_time     = fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_MONO_70));
+  s_time_line_h   = 78;
+  s_time_gap      = -20;
+  s_time_w        = bounds.size.w;
+#else
   s_font_time     = fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_MONO_60));
+  s_time_line_h   = 68;
+  s_time_gap      = -18;
+  s_time_w        = 140;
+#endif
   s_font_sm       = fonts_get_system_font(FONT_KEY_GOTHIC_18);
   s_font_sm_bold  = fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD);
   s_font_xs       = fonts_get_system_font(FONT_KEY_GOTHIC_14);
@@ -396,7 +430,6 @@ static void window_load(Window *window) {
 
   s_watch_batt = battery_state_service_peek().charge_percent;
   s_bt_connected = bluetooth_connection_service_peek();
-  s_bt_prev = s_bt_connected;
   s_phone_batt = 0;
   s_phone_batt_known = false;
   s_has_weather = false;
@@ -404,6 +437,7 @@ static void window_load(Window *window) {
   s_temp_min = 0;
   s_temp_max = 1;
 
+  load_accent_color();
   update_time();
   load_cached_weather();
 }

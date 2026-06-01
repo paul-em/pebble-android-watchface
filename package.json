@@ -25,13 +25,29 @@
       "Temperature",
       "TempMax",
       "TempMin",
-      "WeatherCode"
+      "WeatherCode",
+      "AccentColor"
     ],
     "resources": {
       "media": [
         {
           "type": "font",
           "name": "FONT_MONO_60",
+          "targetPlatforms": [
+            "aplite",
+            "basalt",
+            "chalk",
+            "diorite"
+          ],
+          "file": "fonts/Orbitron-Black.ttf",
+          "characterRegex": "[0-9]"
+        },
+        {
+          "type": "font",
+          "name": "FONT_MONO_70",
+          "targetPlatforms": [
+            "emery"
+          ],
           "file": "fonts/Orbitron-Black.ttf",
           "characterRegex": "[0-9]"
         }
@@ -41,5 +57,8 @@
   "scripts": {
     "build": "pebble build",
     "preview": "pebble install --phone 192.168.1.144"
+  },
+  "dependencies": {
+    "pebble-clay": "^1.0.4"
   }
 }
