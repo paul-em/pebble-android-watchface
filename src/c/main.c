@@ -16,6 +16,7 @@ static GFont s_font_time;
 static int s_time_line_h;
 static int s_time_gap;
 static int s_time_w;
+static int s_time_dx;   // horizontal nudge: hours left, minutes right
 static GFont s_font_sm;
 static GFont s_font_sm_bold;
 static GFont s_font_xs;
@@ -253,7 +254,8 @@ static void draw_time(GContext *ctx, int cx, int cy) {
   int total = line_h * 2 + gap;
   int y0 = cy - total / 2;
 
-  GRect min_rect = GRect(tx, y0 + line_h + gap, tw, line_h + 4);
+  GRect hour_rect = GRect(tx - s_time_dx, y0, tw, line_h + 4);
+  GRect min_rect = GRect(tx + s_time_dx, y0 + line_h + gap, tw, line_h + 4);
 
 #ifdef PBL_BW
   graphics_context_set_text_color(ctx, GColorWhite);
@@ -262,13 +264,11 @@ static void draw_time(GContext *ctx, int cx, int cy) {
   dither_rect(ctx, min_rect);
 
   graphics_context_set_text_color(ctx, GColorWhite);
-  graphics_draw_text(ctx, s_hour_buf, s_font_time,
-      GRect(tx, y0, tw, line_h + 4),
+  graphics_draw_text(ctx, s_hour_buf, s_font_time, hour_rect,
       GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
 #else
   graphics_context_set_text_color(ctx, s_accent_color);
-  graphics_draw_text(ctx, s_hour_buf, s_font_time,
-      GRect(tx, y0, tw, line_h + 4),
+  graphics_draw_text(ctx, s_hour_buf, s_font_time, hour_rect,
       GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
 
   graphics_context_set_text_color(ctx, GColorDarkGray);
@@ -412,13 +412,15 @@ static void window_load(Window *window) {
   // Pebble Time 2 (200x228): larger digits to fill the bigger screen.
   s_font_time     = fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_MONO_70));
   s_time_line_h   = 78;
-  s_time_gap      = -20;
+  s_time_gap      = -8;
   s_time_w        = bounds.size.w;
+  s_time_dx       = 14;
 #else
   s_font_time     = fonts_load_custom_font(resource_get_handle(RESOURCE_ID_FONT_MONO_60));
   s_time_line_h   = 68;
   s_time_gap      = -18;
   s_time_w        = 140;
+  s_time_dx       = 0;
 #endif
   s_font_sm       = fonts_get_system_font(FONT_KEY_GOTHIC_18);
   s_font_sm_bold  = fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD);
